@@ -2,7 +2,7 @@ import 'dart:developer' as dev;
 import 'dart:io';
 import 'dart:math';
 
-import 'package:edge_detection/edge_detection.dart';
+import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -220,33 +220,26 @@ class _ScannerPageState extends State<ScannerPage>
   }
 
   void _openDocumentScanner(BuildContext context) async {
-    final isGranted = await askForPermission(Permission.camera);
-    if (!isGranted) {
-      return;
-    }
-    final file = await FileService.instance.allocateTemporaryFile(
-      PaperlessDirectoryType.scans,
-      extension: 'jpeg',
-      create: true,
-    );
-    if (kDebugMode) {
-      dev.log('[ScannerPage] Created temporary file: ${file.path}');
-    }
-
-    final success = await EdgeDetection.detectEdge(file.path);
-    if (!success) {
+    final paths = await CunningDocumentScanner.getPictures(noOfPages: 20);
+    if (paths == null || paths.isEmpty) {
       if (kDebugMode) {
-        dev.log(
-          '[ScannerPage] Scan either not successful or canceled by user.',
-        );
+        dev.log('[ScannerPage] Scan cancelled or no pages returned.');
       }
       return;
     }
-    if (kDebugMode) {
-      dev.log('[ScannerPage] Wrote image to temporary file: ${file.path}');
-    }
     if (!context.mounted) return;
-    context.read<DocumentScannerCubit>().addScan(file);
+    final cubit = context.read<DocumentScannerCubit>();
+    for (final path in paths) {
+      final dest = await FileService.instance.allocateTemporaryFile(
+        PaperlessDirectoryType.scans,
+        extension: 'jpeg',
+      );
+      await File(path).copy(dest.path);
+      if (kDebugMode) {
+        dev.log('[ScannerPage] Copied scan to: ${dest.path}');
+      }
+      cubit.addScan(dest);
+    }
   }
 
   void _onPrepareDocumentUpload(BuildContext context, List<File> scans) async {
