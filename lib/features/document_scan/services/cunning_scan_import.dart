@@ -6,10 +6,15 @@ import 'dart:ui' as ui;
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart'
     as cunning;
-import 'package:flutter/painting.dart' show decodeImageFromList;
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paperless_mobile/core/extensions/context_extensions.dart';
+import 'package:paperless_mobile/features/document_scan/cubit/document_scanner_cubit.dart';
 import 'package:paperless_mobile/features/document_scan/model/document_scan.dart';
 import 'package:paperless_mobile/features/scanner/models/document_frame.dart';
 import 'package:paperless_mobile/features/scanner/models/scan_result.dart';
+import 'package:paperless_mobile/features/settings/model/scanner_engine.dart';
+import 'package:paperless_mobile/helpers/message_helpers.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
@@ -92,6 +97,96 @@ Future<ScanResult> _importPage(DocumentScan documentScan, File source) async {
     fileName: fileName,
     imageSize: await _readImageSize(source),
   );
+}
+
+/// Imports scanned pages into a draft; see [importCunningScan].
+typedef CunningImportFn =
+    Future<List<ScanResult>?> Function(DocumentScan documentScan);
+
+/// Reports a failed scan to the user.
+typedef ScanErrorHandler = void Function(Object error, StackTrace stackTrace);
+
+/// Whether the user chose cunning over upstream's OpenCV scanner in settings.
+bool prefersCunningScanner(BuildContext context) {
+  return context.localStore.state.globalSettings.scannerEngine ==
+      ScannerEngine.cunning;
+}
+
+/// Scans a new document with cunning from the scanner page.
+Future<void> startCunningScan(BuildContext context) {
+  return runNewCunningScan(
+    cubit: context.read<DocumentScannerCubit>(),
+    onError: _errorReporter(context),
+  );
+}
+
+/// Adds cunning-scanned pages to [documentScan] from the scanner page.
+Future<void> addPagesWithCunning(
+  BuildContext context,
+  DocumentScan documentScan,
+) {
+  return runAddPagesWithCunning(
+    cubit: context.read<DocumentScannerCubit>(),
+    documentScan: documentScan,
+    onError: _errorReporter(context),
+  );
+}
+
+/// Creates an unsaved draft and fills it with scanned pages. The draft is
+/// saved only if pages came back; otherwise it is discarded, so a cancelled
+/// or failed scan never leaves an empty draft behind.
+@visibleForTesting
+Future<void> runNewCunningScan({
+  required DocumentScannerCubit cubit,
+  required ScanErrorHandler onError,
+  CunningImportFn importScan = importCunningScan,
+}) async {
+  final documentScan = await cubit.createDocumentScan(persist: false);
+  try {
+    final pages = await importScan(documentScan);
+    if (pages != null && pages.isNotEmpty) {
+      await cubit.persistDocumentScan(documentScan.copyWith(pages: pages));
+      return;
+    }
+  } on cunning.CunningDocumentScannerException catch (error, stackTrace) {
+    onError(error, stackTrace);
+  } on FileSystemException catch (error, stackTrace) {
+    onError(error, stackTrace);
+  }
+  await cubit.discardDocumentScanDraft(documentScan.id);
+}
+
+/// Appends scanned pages to an existing draft. A cancelled or failed scan
+/// leaves the draft as it was.
+@visibleForTesting
+Future<void> runAddPagesWithCunning({
+  required DocumentScannerCubit cubit,
+  required DocumentScan documentScan,
+  required ScanErrorHandler onError,
+  CunningImportFn importScan = importCunningScan,
+}) async {
+  try {
+    final pages = await importScan(documentScan);
+    if (pages == null || pages.isEmpty) {
+      return;
+    }
+    await cubit.refreshDocumentScanFromScanner(documentScan.id, [
+      ...documentScan.pages,
+      ...pages,
+    ]);
+  } on cunning.CunningDocumentScannerException catch (error, stackTrace) {
+    onError(error, stackTrace);
+  } on FileSystemException catch (error, stackTrace) {
+    onError(error, stackTrace);
+  }
+}
+
+ScanErrorHandler _errorReporter(BuildContext context) {
+  return (error, stackTrace) {
+    if (context.mounted) {
+      showGenericError(context, error, stackTrace);
+    }
+  };
 }
 
 /// Same decoding upstream's scanner uses, so the size matches the coordinate

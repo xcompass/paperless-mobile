@@ -91,6 +91,8 @@ ARB source files in `lib/l10n/`. Generated `S` class in `lib/generated/l10n/`. A
 ### Document scanning
 The in-app scanner in `lib/features/scanner/` (`PaperlessMobileDocumentScanner`, edge detection via `opencv_dart`) drives the camera UI. `scanner_page.dart` creates a `DocumentScan` draft through `DocumentScannerCubit.createDocumentScan()`, pushes the scanner, then persists or discards the draft; `DocumentScannerCubit.initialize()` restores saved scans across restarts.
 
+Fork-only: Settings → Behavior → Document scanner (`GlobalSettings.scannerEngine`) chooses between `cunning_document_scanner` (ML Kit on Android, VisionKit on iOS; the default) and the OpenCV scanner. `lib/features/document_scan/services/cunning_scan_import.dart` copies cunning's images into the draft's `original/` and `edited/` directories as full-image pages; `scanner_page.dart` only branches on the setting at the top of `_openDocumentScanner` and `_openExistingDocumentScanner`.
+
 ### Code generation targets
 | Annotation | Generator | Output |
 |---|---|---|
