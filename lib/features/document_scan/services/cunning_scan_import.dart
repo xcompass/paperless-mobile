@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paperless_mobile/core/extensions/context_extensions.dart';
 import 'package:paperless_mobile/features/document_scan/cubit/document_scanner_cubit.dart';
 import 'package:paperless_mobile/features/document_scan/model/document_scan.dart';
+import 'package:paperless_mobile/features/document_scan/view/widgets/cunning_scan_progress.dart';
 import 'package:paperless_mobile/features/scanner/models/document_frame.dart';
 import 'package:paperless_mobile/features/scanner/models/scan_result.dart';
 import 'package:paperless_mobile/features/settings/model/scanner_engine.dart';
@@ -128,23 +129,54 @@ bool prefersCunningScanner(BuildContext context) {
       ScannerEngine.cunning;
 }
 
-/// Scans a new document with cunning from the scanner page.
-Future<void> startCunningScan(BuildContext context) {
-  return runNewCunningScan(
-    cubit: context.read<DocumentScannerCubit>(),
-    onError: _errorReporter(context),
+/// True from the moment a cunning scan starts until it is saved, cancelled
+/// or fails. A scan started meanwhile (a double tap) is ignored.
+final cunningScanInProgress = ValueNotifier<bool>(false);
+
+/// Scans a new document with cunning from the scanner page, covering the page
+/// with a progress overlay until the scan is saved or ends.
+Future<void> startCunningScan(BuildContext context) async {
+  if (cunningScanInProgress.value) {
+    return;
+  }
+  final cubit = context.read<DocumentScannerCubit>();
+  final onError = _errorReporter(context);
+  await runWithScanProgress(
+    context,
+    () => runNewCunningScan(cubit: cubit, onError: onError),
   );
 }
 
 /// Creates an unsaved draft and fills it with scanned pages. The draft is
 /// saved only if pages came back; otherwise it is discarded, so a cancelled
 /// or failed scan never leaves an empty draft behind.
+///
+/// Does nothing while [inProgress] (by default [cunningScanInProgress]) says
+/// another scan is running, and keeps it true until this one ends.
 @visibleForTesting
 Future<void> runNewCunningScan({
   required DocumentScannerCubit cubit,
   required ScanErrorHandler onError,
   CunningImportFn importScan = importCunningScan,
+  ValueNotifier<bool>? inProgress,
 }) async {
+  final busy = inProgress ?? cunningScanInProgress;
+  if (busy.value) {
+    return;
+  }
+  busy.value = true;
+  try {
+    await _scanIntoNewDraft(cubit, onError, importScan);
+  } finally {
+    busy.value = false;
+  }
+}
+
+Future<void> _scanIntoNewDraft(
+  DocumentScannerCubit cubit,
+  ScanErrorHandler onError,
+  CunningImportFn importScan,
+) async {
   final documentScan = await cubit.createDocumentScan(persist: false);
   try {
     final pages = await importScan(documentScan);

@@ -1306,5 +1306,9 @@
   "scannerEngineOpenCv": "Built-in scanner (OpenCV)",
   "@scannerEngineOpenCv": {
     "description": "Scanner option that uses the app's built-in OpenCV scanner"
+  },
+  "processingScanDots": "Processing scan...",
+  "@processingScanDots": {
+    "description": "Shown over the scanner page while the system scanner is open and its pages are being saved"
   }
 }
