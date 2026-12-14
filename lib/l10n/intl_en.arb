@@ -1294,5 +1294,17 @@
   "scannerParameterMinimumAreaFactor": "Minimum Area Factor",
   "@scannerParameterMinimumAreaFactor": {},
   "scannerParameterMinimumAreaFactorDescription": "Specifies the minimum screen surface area percentage required for a document outline to be registered. Higher percentages ignore small rectangular clutter in the background, while lower percentages allow scanning small receipts or documents from further away.",
-  "@scannerParameterMinimumAreaFactorDescription": {}
+  "@scannerParameterMinimumAreaFactorDescription": {},
+  "documentScanner": "Document scanner",
+  "@documentScanner": {
+    "description": "Settings label for choosing which camera scanner is used to scan documents"
+  },
+  "scannerEngineCunning": "System scanner (ML Kit / VisionKit)",
+  "@scannerEngineCunning": {
+    "description": "Scanner option that uses the platform document scanner (Google ML Kit on Android, VisionKit on iOS)"
+  },
+  "scannerEngineOpenCv": "Built-in scanner (OpenCV)",
+  "@scannerEngineOpenCv": {
+    "description": "Scanner option that uses the app's built-in OpenCV scanner"
+  }
 }
