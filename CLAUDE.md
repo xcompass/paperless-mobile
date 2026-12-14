@@ -89,7 +89,7 @@ feature_name/
 ARB source files in `lib/l10n/`. Generated `S` class in `lib/generated/l10n/`. Access via `S.of(context)!.someKey`. After editing any `.arb` file run `flutter gen-l10n`.
 
 ### Document scanning
-`cunning_document_scanner` (ML Kit on Android, VisionKit on iOS) drives the camera UI. `scanner_page.dart` copies returned files into the app's controlled `temporaryScansDirectory` so `DocumentScannerCubit.initialize()` can restore sessions across restarts.
+The in-app scanner in `lib/features/scanner/` (`PaperlessMobileDocumentScanner`, edge detection via `opencv_dart`) drives the camera UI. `scanner_page.dart` creates a `DocumentScan` draft through `DocumentScannerCubit.createDocumentScan()`, pushes the scanner, then persists or discards the draft; `DocumentScannerCubit.initialize()` restores saved scans across restarts.
 
 ### Code generation targets
 | Annotation | Generator | Output |

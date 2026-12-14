@@ -19,6 +19,12 @@ class DioFileService extends FileService {
       options: Options(
         headers: headers,
         responseType: ResponseType.stream,
+        // flutter_cache_manager revalidates with If-None-Match and handles
+        // 304 Not Modified itself; Dio would otherwise throw on it.
+        validateStatus: (status) =>
+            status != null &&
+            ((status >= 200 && status < 300) ||
+                status == HttpStatus.notModified),
       ),
     );
     return DioGetResponse(response);
@@ -37,7 +43,8 @@ class DioGetResponse implements FileServiceResponse {
 
   @override
   int? get contentLength => int.tryParse(
-      _response.headers.value(HttpHeaders.contentLengthHeader) ?? '-1');
+    _response.headers.value(HttpHeaders.contentLengthHeader) ?? '-1',
+  );
 
   @override
   String? get eTag => _response.headers.value(HttpHeaders.etagHeader);
@@ -45,8 +52,9 @@ class DioGetResponse implements FileServiceResponse {
   @override
   String get fileExtension {
     var fileExtension = '';
-    final contentTypeHeader =
-        _response.headers.value(HttpHeaders.contentTypeHeader);
+    final contentTypeHeader = _response.headers.value(
+      HttpHeaders.contentTypeHeader,
+    );
     if (contentTypeHeader != null) {
       final contentType = ContentType.parse(contentTypeHeader);
       fileExtension = contentType.fileExtension;
@@ -61,8 +69,9 @@ class DioGetResponse implements FileServiceResponse {
   DateTime get validTill {
     // Without a cache-control header we keep the file for a week
     var ageDuration = const Duration(days: 7);
-    final controlHeader =
-        _response.headers.value(HttpHeaders.cacheControlHeader);
+    final controlHeader = _response.headers.value(
+      HttpHeaders.cacheControlHeader,
+    );
     if (controlHeader != null) {
       final controlSettings = controlHeader.split(',');
       for (final setting in controlSettings) {

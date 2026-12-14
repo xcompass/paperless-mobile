@@ -37,7 +37,8 @@ class SessionManagerImpl extends ValueNotifier<Dio> implements SessionManager {
       ),
     );
     dio.options
-      ..receiveTimeout = const Duration(seconds: 10)
+      ..connectTimeout = const Duration(seconds: 5)
+      ..receiveTimeout = const Duration(seconds: 15)
       ..sendTimeout = const Duration(seconds: 10)
       ..responseType = ResponseType.json;
     (dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () =>
@@ -120,7 +121,7 @@ class SessionManagerImpl extends ValueNotifier<Dio> implements SessionManager {
     }
     try {
       final response = await client.head(
-        "/api/schema/",
+        "/api/profile/",
         options: Options(receiveTimeout: 5.seconds, sendTimeout: 5.seconds),
       );
       final apiVersionHeader = response.headers.value('x-api-version');
@@ -151,6 +152,9 @@ class SessionManagerImpl extends ValueNotifier<Dio> implements SessionManager {
     client.httpClientAdapter = IOHttpClientAdapter();
     client.options.baseUrl = '';
     client.options.headers.clear();
-    notifyListeners();
+    SessionManagerImpl._apiVersion = null;
+    if (broadcast) {
+      notifyListeners();
+    }
   }
 }
