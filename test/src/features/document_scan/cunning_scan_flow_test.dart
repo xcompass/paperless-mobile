@@ -17,7 +17,6 @@ class FakeDocumentScannerCubit extends Fake implements DocumentScannerCubit {
   bool? createdWithPersist;
   DocumentScan? persisted;
   final List<String> discarded = [];
-  final Map<String, List<ScanResult>> refreshed = {};
 
   @override
   Future<DocumentScan> createDocumentScan({bool persist = true}) async {
@@ -33,14 +32,6 @@ class FakeDocumentScannerCubit extends Fake implements DocumentScannerCubit {
   @override
   Future<void> discardDocumentScanDraft(String documentScanId) async {
     discarded.add(documentScanId);
-  }
-
-  @override
-  Future<void> refreshDocumentScanFromScanner(
-    String documentScanId,
-    List<ScanResult> pages,
-  ) async {
-    refreshed[documentScanId] = pages;
   }
 }
 
@@ -112,56 +103,6 @@ void main() {
 
       expect(cubit.persisted, isNull);
       expect(cubit.discarded, ['new-draft']);
-      expect(errors, [error]);
-    });
-  });
-
-  group('runAddPagesWithCunning', () {
-    final existing = DocumentScan(
-      id: 'existing',
-      directoryPath: '/drafts/existing',
-      createdAt: DateTime(2026, 12, 1),
-      pages: [page('old.jpg')],
-    );
-
-    test('appends the new pages after the existing ones', () async {
-      await runAddPagesWithCunning(
-        cubit: cubit,
-        documentScan: existing,
-        onError: recordError,
-        importScan: (_) async => [page('new.jpg')],
-      );
-
-      expect(cubit.refreshed['existing']?.map((p) => p.editedFileName), [
-        'old.jpg',
-        'new.jpg',
-      ]);
-    });
-
-    test('leaves the draft alone when cancelled', () async {
-      await runAddPagesWithCunning(
-        cubit: cubit,
-        documentScan: existing,
-        onError: recordError,
-        importScan: (_) async => null,
-      );
-
-      expect(cubit.refreshed, isEmpty);
-      expect(cubit.discarded, isEmpty);
-    });
-
-    test('reports scanner errors without touching the draft', () async {
-      const error = CunningDocumentScannerException('Scanner failed');
-
-      await runAddPagesWithCunning(
-        cubit: cubit,
-        documentScan: existing,
-        onError: recordError,
-        importScan: (_) async => throw error,
-      );
-
-      expect(cubit.refreshed, isEmpty);
-      expect(cubit.discarded, isEmpty);
       expect(errors, [error]);
     });
   });

@@ -1,6 +1,7 @@
 // Fork-only: lets `cunning_document_scanner` (ML Kit / VisionKit) feed
 // upstream's document scan drafts. Kept in its own file so upstream merges
 // touch as little of this as possible.
+import 'dart:developer' as dev;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -83,7 +84,22 @@ Future<List<ScanResult>?> importCunningScan(
       for (final path in paths) await _importPage(documentScan, File(path)),
     ];
   } finally {
+    await _cleanCacheBestEffort(cleanCache);
+  }
+}
+
+/// The pages are already copied by now, so a failed cleanup must not turn a
+/// good scan into an error; it only leaves files in the plugin's cache.
+Future<void> _cleanCacheBestEffort(Future<void> Function() cleanCache) async {
+  try {
     await cleanCache();
+  } on cunning.CunningDocumentScannerException catch (error, stackTrace) {
+    dev.log(
+      'Could not clean the scanner cache.',
+      name: 'cunning_scan_import',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 }
 
@@ -120,18 +136,6 @@ Future<void> startCunningScan(BuildContext context) {
   );
 }
 
-/// Adds cunning-scanned pages to [documentScan] from the scanner page.
-Future<void> addPagesWithCunning(
-  BuildContext context,
-  DocumentScan documentScan,
-) {
-  return runAddPagesWithCunning(
-    cubit: context.read<DocumentScannerCubit>(),
-    documentScan: documentScan,
-    onError: _errorReporter(context),
-  );
-}
-
 /// Creates an unsaved draft and fills it with scanned pages. The draft is
 /// saved only if pages came back; otherwise it is discarded, so a cancelled
 /// or failed scan never leaves an empty draft behind.
@@ -154,31 +158,6 @@ Future<void> runNewCunningScan({
     onError(error, stackTrace);
   }
   await cubit.discardDocumentScanDraft(documentScan.id);
-}
-
-/// Appends scanned pages to an existing draft. A cancelled or failed scan
-/// leaves the draft as it was.
-@visibleForTesting
-Future<void> runAddPagesWithCunning({
-  required DocumentScannerCubit cubit,
-  required DocumentScan documentScan,
-  required ScanErrorHandler onError,
-  CunningImportFn importScan = importCunningScan,
-}) async {
-  try {
-    final pages = await importScan(documentScan);
-    if (pages == null || pages.isEmpty) {
-      return;
-    }
-    await cubit.refreshDocumentScanFromScanner(documentScan.id, [
-      ...documentScan.pages,
-      ...pages,
-    ]);
-  } on cunning.CunningDocumentScannerException catch (error, stackTrace) {
-    onError(error, stackTrace);
-  } on FileSystemException catch (error, stackTrace) {
-    onError(error, stackTrace);
-  }
 }
 
 ScanErrorHandler _errorReporter(BuildContext context) {

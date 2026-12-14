@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:cunning_document_scanner/cunning_document_scanner.dart'
+    show CunningDocumentScannerException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:paperless_mobile/features/document_scan/model/document_scan.dart';
@@ -125,6 +127,20 @@ void main() {
     final names = [...first!, ...second!].map((page) => page.editedFileName);
     expect(names.toSet(), hasLength(3));
     expect(documentScan.editedDirectory.listSync(), hasLength(3));
+  });
+
+  test('keeps the copied pages when cleaning the plugin cache fails', () async {
+    final sources = [await writeSourceImage('page.jpg')];
+
+    final pages = await importCunningScan(
+      documentScan,
+      scan: () async => sources,
+      cleanCache: () async =>
+          throw const CunningDocumentScannerException('Cache cleanup failed'),
+    );
+
+    expect(pages, hasLength(1));
+    expect(documentScan.editedDirectory.listSync(), hasLength(1));
   });
 
   test('cleans the plugin cache after copying', () async {

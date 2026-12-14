@@ -259,10 +259,6 @@ class _ScannerPageState extends State<ScannerPage>
     BuildContext context,
     DocumentScan documentScan,
   ) async {
-    if (prefersCunningScanner(context)) {
-      await addPagesWithCunning(context, documentScan);
-      return;
-    }
     final cubit = context.read<DocumentScannerCubit>();
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     final result = await rootNavigator.push<List<ScanResult>>(
